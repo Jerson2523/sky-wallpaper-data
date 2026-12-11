@@ -7,6 +7,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args.Length >= 2 && args[0] == "--net-test") { NetTest.Run(args[1]); return; }
         if (args.Length >= 2 && args[0] == "--render-test")
         {
             Directory.CreateDirectory(args[1]);
