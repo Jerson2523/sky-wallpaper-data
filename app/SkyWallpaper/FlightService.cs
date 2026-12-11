@@ -73,6 +73,15 @@ internal sealed class FlightService
     private readonly ConcurrentDictionary<string, byte> _pending = new();
 
     public bool Online { get; private set; }
+    public string LastError { get; private set; }
+    public string Source { get; private set; } = "adsb.lol";
+    private int _sourceIndex;
+    private DateTime _lastErrorLog = DateTime.MinValue;
+    private static readonly (string name, string fmt)[] Sources =
+    {
+        ("adsb.lol", "https://api.adsb.lol/v2/point/{0:F4}/{1:F4}/{2}"),
+        ("airplanes.live", "https://api.airplanes.live/v2/point/{0:F4}/{1:F4}/{2}"),
+    };
     public DateTime LastSuccess { get; private set; }
     public int Count { get; private set; }
 
@@ -96,13 +105,16 @@ internal sealed class FlightService
                 try
                 {
                     await Poll(v, ct);
-                    failures = 0; Online = true; LastSuccess = DateTime.UtcNow;
+                    failures = 0; Online = true; LastSuccess = DateTime.UtcNow; LastError = null;
                 }
-                catch (Exception) when (!ct.IsCancellationRequested)
+                catch (Exception e) when (!ct.IsCancellationRequested)
                 {
                     failures++;
                     Online = false;
-                    waitS = Math.Min(60, 10 * failures);
+                    LastError = $"{Source}: {Describe(e)}";
+                    if ((DateTime.UtcNow - _lastErrorLog).TotalMinutes > 2) { RenderLoop.Log("Flights " + LastError); _lastErrorLog = DateTime.UtcNow; }
+                    _sourceIndex = (_sourceIndex + 1) % Sources.Length; // try the other source next time
+                    waitS = failures <= Sources.Length ? 2 : Math.Min(60, 10 * (failures - Sources.Length));
                 }
             }
             else waitS = 2;
@@ -114,9 +126,13 @@ internal sealed class FlightService
     private async Task Poll(View v, CancellationToken ct)
     {
         int nm = (int)Math.Clamp(v.ExtentKm / 1.852 * 1.05, 10, 250);
-        string url = FormattableString.Invariant($"https://api.adsb.lol/v2/point/{v.Lat0:F4}/{v.Lon0:F4}/{nm}");
-        using var resp = await Http.Client.GetAsync(url, ct);
-        resp.EnsureSuccessStatusCode();
+        var src = Sources[_sourceIndex];
+        Source = src.name;
+        string url = string.Format(System.Globalization.CultureInfo.InvariantCulture, src.fmt, v.Lat0, v.Lon0, nm);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(12));
+        using var resp = await Http.Client.GetAsync(url, cts.Token);
+        if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase}");
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStreamAsync(ct));
         var now = DateTime.UtcNow;
         if (!doc.RootElement.TryGetProperty("ac", out var ac)) return;
@@ -160,6 +176,15 @@ internal sealed class FlightService
             Count = _planes.Count;
         }
     }
+
+    private static string Describe(Exception e) => e switch
+    {
+        TaskCanceledException => "timed out",
+        HttpRequestException h when h.InnerException is System.Net.Sockets.SocketException se => "network error (" + se.SocketErrorCode + ")",
+        HttpRequestException h when h.InnerException is System.Security.Authentication.AuthenticationException => "secure connection blocked (network filter?)",
+        HttpRequestException h => h.Message,
+        _ => e.GetType().Name + ": " + e.Message,
+    };
 
     private void Prune()
     {

@@ -395,7 +395,10 @@ internal sealed class Scene : IDisposable
         if (_s.ShowFlights)
         {
             bool live = _flights.Online && (now - _flights.LastSuccess).TotalSeconds < 45;
-            lines.Add((live ? $"Flights live · {_flights.Count} aircraft" : (_flights.LastSuccess == default ? "Flights: connecting…" : "Flights offline — hidden until back online"),
+            string flightText = live ? $"Flights live ({_flights.Source}) · {_flights.Count} aircraft"
+                : _flights.LastError != null ? $"Flights offline — {_flights.LastError} · retrying"
+                : _flights.LastSuccess == default ? "Flights: connecting…" : "Flights offline — hidden until back online";
+            lines.Add((flightText,
                        live ? new SKColor(0xFF3CCB6A) : new SKColor(0xFFE0A030)));
         }
         if (_s.ShowSatellites)
