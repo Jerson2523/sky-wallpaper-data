@@ -22,7 +22,7 @@ internal sealed class Basemap
     {
         var bm = new Basemap();
         var asm = typeof(Basemap).Assembly;
-        var resName = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("basemap.bin.gz", StringComparison.OrdinalIgnoreCase))
+        var resName = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("basemap.dat", StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("Map data missing from exe. Resources: " + string.Join(", ", asm.GetManifestResourceNames()));
         using var s = asm.GetManifestResourceStream(resName);
         using var gz = new GZipStream(s, CompressionMode.Decompress);

@@ -23,8 +23,8 @@
     <PackageReference Include="SGP.NET" Version="1.*" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Assets/basemap.bin.gz">
-      <LogicalName>basemap.bin.gz</LogicalName>
+    <EmbeddedResource Include="Assets/basemap.dat">
+      <LogicalName>basemap.dat</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Assets/app.ico">
       <LogicalName>app.ico</LogicalName>
