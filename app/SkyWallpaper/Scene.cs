@@ -26,6 +26,7 @@ internal sealed class Scene : IDisposable
     private string _pinned; // "p:<hex>" or "s:<norad>"
     private double _radius;
     public View? CurrentView { get; private set; }
+    public float? NightOverride; // used by the headless self-test
 
     private sealed class Hit { public string Key; public SKPoint P; public Aircraft Plane; public SatState Sat; }
     private readonly List<Hit> _hits = new();
@@ -57,7 +58,7 @@ internal sealed class Scene : IDisposable
         CurrentView = view;
 
         double sunEl = Geo.SunElevation(now, lat0, lon0);
-        float night = Palette.NightFactor(sunEl);
+        float night = NightOverride ?? Palette.NightFactor(sunEl);
         var pal = Palette.For(night);
 
         // ---- basemap: rendered rarely into a cached image, scaled during zoom ----

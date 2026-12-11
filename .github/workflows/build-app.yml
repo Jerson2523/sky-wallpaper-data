@@ -15,6 +15,15 @@ jobs:
         with: { dotnet-version: "8.0.x" }
       - name: Publish single-file exe
         run: dotnet publish app/SkyWallpaper/SkyWallpaper.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out
+      - name: Headless render self-test (real data, no desktop)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out/SkyWallpaper.exe -ArgumentList "--render-test","test-output" -PassThru -Wait
+          Get-Content test-output/result.txt
+          if (Test-Path "$env:LOCALAPPDATA/SkyWallpaper/log.txt") { Get-Content "$env:LOCALAPPDATA/SkyWallpaper/log.txt" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: render-test, path: test-output }
       - name: Package
         shell: pwsh
         run: |

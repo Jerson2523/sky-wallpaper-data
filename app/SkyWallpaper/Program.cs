@@ -5,8 +5,9 @@ namespace SkyWallpaper;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args.Length >= 2 && args[0] == "--render-test") { RenderTest.Run(args[1]); return; }
         using var mutex = new Mutex(true, "SkyWallpaper.SingleInstance", out bool first);
         if (!first) return;
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
