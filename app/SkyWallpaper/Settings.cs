@@ -29,6 +29,7 @@ public sealed class Settings
     public bool ShowOtherSats { get; set; } = true;
     public bool ShowLabels { get; set; } = true;
     public bool ShowClouds { get; set; } = true;
+    public bool ShowRings { get; set; } = true;
 
     // Last known weather, used offline
     public double CloudCover { get; set; } = 0.3;
@@ -88,6 +89,24 @@ public static class Geo
         double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
                    Math.Cos(lat1 * Deg) * Math.Cos(lat2 * Deg) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
         return 6371.0 * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+    }
+
+    /// <summary>Compass direction from point 1 to point 2, e.g. "NE".</summary>
+    public static string Compass(double lat1, double lon1, double lat2, double lon2)
+    {
+        double y = Math.Sin(WrapLon(lon2 - lon1) * Deg) * Math.Cos(lat2 * Deg);
+        double x = Math.Cos(lat1 * Deg) * Math.Sin(lat2 * Deg) - Math.Sin(lat1 * Deg) * Math.Cos(lat2 * Deg) * Math.Cos(WrapLon(lon2 - lon1) * Deg);
+        double brg = (Math.Atan2(y, x) / Deg + 360) % 360;
+        string[] names = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        return names[(int)Math.Round(brg / 45) % 8];
+    }
+
+    /// <summary>Straight-line distance from a point on the ground to something at an altitude above another point.</summary>
+    public static double SlantKm(double groundKm, double altKm)
+    {
+        const double R = 6371.0;
+        double theta = groundKm / R;
+        return Math.Sqrt(R * R + (R + altKm) * (R + altKm) - 2 * R * (R + altKm) * Math.Cos(theta));
     }
 
     /// <summary>Sun elevation in degrees (NOAA approximation, good to ~0.1 degree).</summary>

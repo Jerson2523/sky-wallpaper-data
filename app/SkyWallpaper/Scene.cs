@@ -166,14 +166,12 @@ internal sealed class Scene : IDisposable
     private void DrawRings(SKCanvas c, View v, Palette pal, float ui, DateTime now)
     {
         var center = new SKPoint(v.Cx, v.Cy);
-        double step = NiceStep(v.RadiusKm / 2);
-        using var ring = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1f * ui, Color = pal.Accent.WithAlpha(60) };
-        using var lbl = new SKPaint { IsAntialias = true, Color = pal.Accent.WithAlpha(150), TextSize = 10.5f * ui, Typeface = _font };
-        for (int i = 1; i <= 2; i++)
+        if (_s.ShowRings)
         {
-            float r = (float)(step * i * v.PxPerKm);
-            c.DrawCircle(center, r, ring);
-            c.DrawText($"{step * i:0} km", center.X + 4 * ui, center.Y - r - 3 * ui, lbl);
+            // Faint hairline distance rings, no labels (distances are in the info card instead).
+            double step = NiceStep(v.RadiusKm / 2);
+            using var ring = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 0.75f * ui, Color = pal.Accent.WithAlpha(30) };
+            for (int i = 1; i <= 2; i++) c.DrawCircle(center, (float)(step * i * v.PxPerKm), ring);
         }
         float pulse = (float)((now - _started).TotalSeconds % 2.5 / 2.5);
         using var dot = new SKPaint { IsAntialias = true, Color = pal.Accent };
@@ -298,6 +296,11 @@ internal sealed class Scene : IDisposable
             if (!string.IsNullOrEmpty(owner)) rows.Add(("Owner", owner + (reg?.OwnerCountry is { Length: > 0 } oc ? $" ({oc})" : "")));
             rows.Add(("Built", string.IsNullOrEmpty(a.Year) ? "Not listed" : a.Year));
             rows.Add(("Purpose", FlightService.Purpose(a, route)));
+            {
+                var (me1, me2) = _s.Location; var (pl, po) = a.At(now);
+                double g = Geo.DistanceKm(me1, me2, pl, po), los = Geo.SlantKm(g, a.AltFt * 0.0003048);
+                rows.Add(("Distance", $"{g:N0} km ({g * 0.621371:N0} mi) {Geo.Compass(me1, me2, pl, po)} · {los:N0} km line of sight"));
+            }
             rows.Add(("Altitude", a.OnGround ? "On the ground" : $"{a.AltFt:N0} ft ({a.AltFt * 0.3048:N0} m)" + (Math.Abs(a.VertRateFpm) > 300 ? (a.VertRateFpm > 0 ? " ▲" : " ▼") : "")));
             rows.Add(("Speed", $"{a.GroundSpeedKt:N0} kt ({a.GroundSpeedKt * 1.852:N0} km/h) · heading {a.TrackDeg:0}°"));
             double age = (now - a.LastSeen).TotalSeconds;
@@ -310,13 +313,18 @@ internal sealed class Scene : IDisposable
             rows.Add(("Owner", Join(i.Operator, i.Country != i.Operator ? i.Country : null)));
             rows.Add(("Launched", Join(i.LaunchDate, SiteName(i.LaunchSite), sep: " from ")));
             if (!string.IsNullOrEmpty(i.Cospar)) rows.Add(("Intl. ID", $"{i.Cospar} · NORAD {i.NoradId}"));
+            {
+                var (me1, me2) = _s.Location; var (sl, so) = s.At(now);
+                double g = Geo.DistanceKm(me1, me2, sl, so), los = Geo.SlantKm(g, s.AltKm);
+                rows.Add(("Distance", $"{los:N0} km ({los * 0.621371:N0} mi) away · overhead point {g:N0} km {Geo.Compass(me1, me2, sl, so)}"));
+            }
             rows.Add(("Altitude", $"{s.AltKm:N0} km ({s.AltKm * 0.621371:N0} mi)" + (i.Orbit is { Length: > 0 } o ? $" · {o}" : "")));
             rows.Add(("Speed", $"{s.SpeedKmS:0.0} km/s ({s.SpeedKmS * 3600:N0} km/h)"));
             var ageDays = (now - _sats.DataGenerated).TotalDays;
             if (ageDays > 2) rows.Add(("Orbit data", $"{ageDays:0} days old" + (ageDays > 14 ? " — approximate" : "")));
         }
 
-        float pad = 12 * ui, wCard = 330 * ui, lineH = 17 * ui, keyW = 86 * ui;
+        float pad = 12 * ui, wCard = 400 * ui, lineH = 17 * ui, keyW = 86 * ui;
         using var tTitle = new SKPaint { IsAntialias = true, Typeface = _fontBold, TextSize = 15 * ui, Color = pal.PanelText };
         using var tSub = new SKPaint { IsAntialias = true, Typeface = _font, TextSize = 11.5f * ui, Color = pal.Accent };
         using var tKey = new SKPaint { IsAntialias = true, Typeface = _font, TextSize = 11.5f * ui, Color = pal.PanelDim };

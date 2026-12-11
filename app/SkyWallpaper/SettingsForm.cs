@@ -55,7 +55,8 @@ internal sealed class SettingsForm : Form
         Row("View radius (km)", radius);
         var labels = new CheckBox { Text = "Show labels", AutoSize = true, Checked = s.ShowLabels };
         var clouds = new CheckBox { Text = "Show clouds (live cloud cover)", AutoSize = true, Checked = s.ShowClouds };
-        Row("", labels); Row("", clouds);
+        var rings = new CheckBox { Text = "Show distance rings", AutoSize = true, Checked = s.ShowRings };
+        Row("", labels); Row("", clouds); Row("", rings);
 
         Header("What to show");
         var flights = new CheckBox { Text = "Flights", AutoSize = true, Checked = s.ShowFlights };
@@ -96,7 +97,7 @@ internal sealed class SettingsForm : Form
             }
             _s.UseManualLocation = useMan.Checked;
             _s.ViewRadiusKm = (double)radius.Value;
-            _s.ShowLabels = labels.Checked; _s.ShowClouds = clouds.Checked;
+            _s.ShowLabels = labels.Checked; _s.ShowClouds = clouds.Checked; _s.ShowRings = rings.Checked;
             _s.ShowFlights = flights.Checked; _s.ShowSatellites = sats.Checked;
             _s.ShowStarlink = starlink.Checked; _s.ShowOneWeb = oneweb.Checked; _s.ShowOtherSats = others.Checked;
             _s.FpsCap = (int)fps.Value; _s.VSync = vsync.Checked; _s.GpuRendering = gpu.Checked;
