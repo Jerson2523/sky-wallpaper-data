@@ -19,7 +19,8 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process -FilePath out/SkyWallpaper.exe -ArgumentList "--render-test","test-output" -PassThru -Wait
-          Get-Content test-output/result.txt
+          if (Test-Path test-output/error.txt) { Get-Content test-output/error.txt }
+          if (Test-Path test-output/result.txt) { Get-Content test-output/result.txt }
           if (Test-Path "$env:LOCALAPPDATA/SkyWallpaper/log.txt") { Get-Content "$env:LOCALAPPDATA/SkyWallpaper/log.txt" }
       - uses: actions/upload-artifact@v4
         if: always()
