@@ -13,7 +13,7 @@ internal static class Http
         {
             AutomaticDecompression = System.Net.DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-        }) { Timeout = TimeSpan.FromSeconds(20) };
+        }) { Timeout = TimeSpan.FromSeconds(35) };
         c.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("SkyWallpaper", "1.0"));
         c.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("(+https://github.com/Jerson2523/sky-wallpaper-data)"));
         return c;
@@ -76,6 +76,7 @@ internal sealed class FlightService
     public string LastError { get; private set; }
     public string Source { get; private set; } = "adsb.lol";
     private int _sourceIndex;
+    private readonly Dictionary<string, string> _errors = new();
     private DateTime _lastErrorLog = DateTime.MinValue;
     private static readonly (string name, string fmt)[] Sources =
     {
@@ -105,13 +106,14 @@ internal sealed class FlightService
                 try
                 {
                     await Poll(v, ct);
-                    failures = 0; Online = true; LastSuccess = DateTime.UtcNow; LastError = null;
+                    failures = 0; Online = true; LastSuccess = DateTime.UtcNow; LastError = null; _errors.Clear();
                 }
                 catch (Exception e) when (!ct.IsCancellationRequested)
                 {
                     failures++;
                     Online = false;
-                    LastError = $"{Source}: {Describe(e)}";
+                    _errors[Source] = Describe(e);
+                    LastError = string.Join("; ", _errors.Select(kv => $"{kv.Key}: {kv.Value}"));
                     if ((DateTime.UtcNow - _lastErrorLog).TotalMinutes > 2) { RenderLoop.Log("Flights " + LastError); _lastErrorLog = DateTime.UtcNow; }
                     _sourceIndex = (_sourceIndex + 1) % Sources.Length; // try the other source next time
                     waitS = failures <= Sources.Length ? 2 : Math.Min(60, 10 * (failures - Sources.Length));
@@ -125,12 +127,12 @@ internal sealed class FlightService
 
     private async Task Poll(View v, CancellationToken ct)
     {
-        int nm = (int)Math.Clamp(v.ExtentKm / 1.852 * 1.05, 10, 250);
+        int nm = (int)Math.Clamp(v.ExtentKm / 1.852, 10, 160); // big radii return huge, slow responses
         var src = Sources[_sourceIndex];
         Source = src.name;
         string url = string.Format(System.Globalization.CultureInfo.InvariantCulture, src.fmt, v.Lat0, v.Lon0, nm);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(12));
+        cts.CancelAfter(TimeSpan.FromSeconds(30));
         using var resp = await Http.Client.GetAsync(url, cts.Token);
         if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase}");
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStreamAsync(ct));
