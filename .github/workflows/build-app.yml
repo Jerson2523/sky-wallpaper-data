@@ -1,0 +1,31 @@
+name: Build app
+on:
+  push:
+    paths: ["app/**", ".github/workflows/build-app.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: build-app
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - name: Publish single-file exe
+        run: dotnet publish app/SkyWallpaper/SkyWallpaper.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out
+      - name: Package
+        shell: pwsh
+        run: |
+          Copy-Item README.md out/
+          Compress-Archive -Path out/* -DestinationPath SkyWallpaper-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: SkyWallpaper-win-x64, path: SkyWallpaper-win-x64.zip }
+      - name: Publish to the "app" release
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        shell: bash
+        run: |
+          gh release view app >/dev/null 2>&1 || gh release create app --title "Sky Wallpaper (latest build)" --notes "Download SkyWallpaper-win-x64.zip, unzip, run SkyWallpaper.exe." --latest
+          gh release upload app SkyWallpaper-win-x64.zip --clobber

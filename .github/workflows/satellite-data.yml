@@ -1,0 +1,22 @@
+name: Daily satellite data
+on:
+  schedule:
+    - cron: "17 7 * * *"   # once a day
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: satellite-data
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build satellites.json.gz
+        run: python pipeline/build_satellites.py satellites.json.gz
+      - name: Publish to the "data" release (replaces yesterday's file, no repo bloat)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view data >/dev/null 2>&1 || gh release create data --title "Satellite data (updated daily)" --notes "satellites.json.gz is rebuilt every day from CelesTrak. The wallpaper app downloads it automatically." --latest=false
+          gh release upload data satellites.json.gz --clobber
